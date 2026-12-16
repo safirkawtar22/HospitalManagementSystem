@@ -1,0 +1,18 @@
+package com.hospital.controller;
+import com.hospital.entity.Patient; import com.hospital.entity.DossierPatient; import com.hospital.repository.DossierPatientRepository; import com.hospital.repository.ConsultationRepository; import com.hospital.service.interfaces.PatientService; import jakarta.validation.Valid; import org.springframework.stereotype.Controller; import org.springframework.ui.Model; import org.springframework.validation.BindingResult; import org.springframework.web.bind.annotation.*; import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+@Controller @RequestMapping("/patients") public class PatientController {
+ private final PatientService service; private final DossierPatientRepository dossiers; private final ConsultationRepository consultations; private final com.hospital.service.impl.RoleDataScope scope;
+ public PatientController(PatientService service,DossierPatientRepository dossiers,ConsultationRepository consultations,com.hospital.service.impl.RoleDataScope scope){this.service=service;this.dossiers=dossiers;this.consultations=consultations;this.scope=scope;}
+ @GetMapping public String list(Model model,org.springframework.security.core.Authentication authentication){model.addAttribute("patients",scope.patientsFor(authentication,service.findAll()));return "patients/list";}
+ @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SECRETAIRE')")
+ @GetMapping("/nouveau") public String create(Model model){model.addAttribute("patient",new Patient());return "patients/form";}
+ @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SECRETAIRE')")
+ @GetMapping("/{id}/modifier") public String edit(@PathVariable Long id,Model model){model.addAttribute("patient",service.findById(id));return "patients/form";}
+ @GetMapping("/{id}/dossier") public String dossier(@PathVariable Long id,Model model,org.springframework.security.core.Authentication authentication){scope.requirePatientAccess(authentication,id);Patient patient=service.findById(id);DossierPatient dossier=dossiers.findAll().stream().filter(d->d.getPatient().getId().equals(id)).findFirst().orElseThrow(()->new java.util.NoSuchElementException("Dossier introuvable"));model.addAttribute("patient",patient);model.addAttribute("dossier",dossier);model.addAttribute("consultations",scope.consultationsFor(authentication,consultations.findAll().stream().filter(c->c.getDossier().getId().equals(dossier.getId())).toList()));return "patients/dossier";}
+ @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SECRETAIRE')")
+ @PostMapping("/enregistrer") public String save(@Valid @ModelAttribute Patient patient,BindingResult result,Model model,RedirectAttributes flash){if(result.hasErrors()){return "patients/form";}service.save(patient);flash.addFlashAttribute("success","Patient enregistré avec son dossier médical.");return "redirect:/patients";}
+ @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SECRETAIRE')")
+ @PostMapping("/{id}/statut") public String toggle(@PathVariable Long id,RedirectAttributes flash){service.changerStatut(id);flash.addFlashAttribute("success","Statut du patient mis à jour ; son historique est conservé.");return "redirect:/patients";}
+ @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SECRETAIRE')")
+ @PostMapping("/{id}/supprimer") public String delete(@PathVariable Long id,RedirectAttributes flash){try{service.delete(id);flash.addFlashAttribute("success","Patient désactivé ; son historique est conservé.");}catch(Exception e){flash.addFlashAttribute("error","Suppression impossible : ce patient est lié à des données médicales.");}return "redirect:/patients";}
+}

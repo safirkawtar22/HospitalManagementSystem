@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paiements | HMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div th:replace="~{fragments/nav :: nav}"></div>
+<main class="container py-5">
+<p class="eyebrow">SECRÉTARIAT</p>
+<h1>Paiements</h1>
+<div th:if="${success}" class="alert alert-success mt-3" th:text="${success}"></div>
+<div th:if="${error}" class="alert alert-warning mt-3" th:text="${error}"></div>
+
+<nav class="nav nav-tabs mt-4" aria-label="Sections de facturation">
+<a class="nav-link" th:classappend="${onglet == 'paiements' ? 'active' : ''}" th:aria-current="${onglet == 'paiements' ? 'page' : null}" th:href="@{/paiements(onglet='paiements')}">Paiements</a>
+<a class="nav-link" th:classappend="${onglet == 'factures' ? 'active' : ''}" th:aria-current="${onglet == 'factures' ? 'page' : null}" th:href="@{/paiements(onglet='factures')}">Factures</a>
+<a class="nav-link" th:classappend="${onglet == 'recus' ? 'active' : ''}" th:aria-current="${onglet == 'recus' ? 'page' : null}" th:href="@{/paiements(onglet='recus')}">Reçus</a>
+</nav>
+
+<section th:if="${onglet == 'paiements'}" class="mt-4">
+<div class="card table-responsive">
+<table class="table table-hover align-middle mb-0">
+<caption class="visually-hidden">Règlements des consultations et opérations</caption>
+<thead><tr><th scope="col">Patient</th><th scope="col">Acte</th><th scope="col">État</th><th scope="col">Règlement</th></tr></thead>
+<tbody>
+<tr th:each="p : ${items}">
+<td th:text="${p.patient.prenom + ' ' + p.patient.nom}"></td>
+<td th:text="${p.consultation != null ? 'Consultation #' + p.consultation.id : (p.operation != null ? 'Opération #' + p.operation.id : 'Non renseigné')}"></td>
+<td><span class="badge" th:classappend="${p.paye == true ? 'text-bg-success' : 'text-bg-warning'}" th:text="${p.paye == true ? 'PAYÉ' : 'NON PAYÉ'}"></span></td>
+<td>
+<form th:if="${p.paye != true}" th:action="@{/paiements/{id}/regler(id=${p.id})}" method="post" class="d-flex flex-wrap gap-2">
+<input type="number" name="montant" min="0.01" max="999999.99" step="0.01" class="form-control form-control-sm" placeholder="Montant" th:value="${p.montant}" required aria-label="Montant">
+<select name="modePaiement" class="form-select form-select-sm" required aria-label="Mode de paiement">
+<option value="">Mode</option>
+<option value="ESPECES">ESPECES</option>
+<option value="CARTE">CARTE</option>
+<option value="VIREMENT">VIREMENT</option>
+<option value="CHEQUE">CHEQUE</option>
+</select>
+<button class="btn btn-sm btn-primary" type="submit">Enregistrer</button>
+</form>
+<span th:if="${p.paye == true}" class="small text-secondary" th:text="${(p.modePaiement != null ? p.modePaiement : '-') + ' — ' + (p.datePaiement != null ? #temporals.format(p.datePaiement, 'dd/MM/yyyy HH:mm') : '-')}"></span>
+</td>
+</tr>
+<tr th:if="${#lists.isEmpty(items)}"><td colspan="4" class="text-center text-secondary p-4">Aucun paiement.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section th:if="${onglet == 'factures'}" class="mt-4">
+<div class="card table-responsive">
+<table class="table table-hover align-middle mb-0">
+<caption class="visually-hidden">Liste des factures</caption>
+<thead><tr><th scope="col">N° facture</th><th scope="col">Patient</th><th scope="col">Prestation</th><th scope="col">Montant</th><th scope="col">Émise le</th><th scope="col">Statut</th><th scope="col">Documents</th></tr></thead>
+<tbody>
+<tr th:each="p : ${items}">
+<td th:text="${p.numeroFacture != null ? p.numeroFacture : 'Non émise'}"></td>
+<td th:text="${p.patient.prenom + ' ' + p.patient.nom}"></td>
+<td th:text="${@facturationService.prestation(p)}"></td>
+<td th:text="${@facturationService.formaterMontant(p.montant)}"></td>
+<td th:text="${p.dateEmission != null ? #temporals.format(p.dateEmission, 'dd/MM/yyyy HH:mm') : '-'}"></td>
+<td><span class="badge" th:classappend="${p.paye == true ? 'text-bg-success' : 'text-bg-warning'}" th:text="${p.paye == true ? 'PAYÉE' : 'NON PAYÉE'}"></span></td>
+<td>
+<form th:if="${p.numeroFacture == null}" th:action="@{/paiements/{id}/emettre(id=${p.id})}" method="post" class="d-flex flex-wrap gap-2">
+<input type="number" name="montant" min="0.01" max="999999.99" step="0.01" class="form-control form-control-sm" placeholder="Montant" th:value="${p.montant}" required aria-label="Montant de la facture">
+<button class="btn btn-sm btn-outline-primary" type="submit">Émettre</button>
+</form>
+<div th:if="${p.numeroFacture != null}" class="d-flex flex-wrap gap-2">
+<a class="btn btn-sm btn-outline-primary" th:href="@{/paiements/{id}/facture.pdf(id=${p.id},telecharger=true)}">Télécharger</a>
+<a class="btn btn-sm btn-outline-secondary" th:href="@{/paiements/{id}/facture.pdf(id=${p.id})}" target="_blank" rel="noopener">Imprimer</a>
+</div>
+</td>
+</tr>
+<tr th:if="${#lists.isEmpty(items)}"><td colspan="7" class="text-center text-secondary p-4">Aucune facture.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section th:if="${onglet == 'recus'}" class="mt-4">
+<div class="card table-responsive">
+<table class="table table-hover align-middle mb-0">
+<caption class="visually-hidden">Historique des reçus</caption>
+<thead><tr><th scope="col">N° reçu</th><th scope="col">Patient</th><th scope="col">Montant</th><th scope="col">Date de paiement</th><th scope="col">Mode de paiement</th><th scope="col">Documents</th></tr></thead>
+<tbody>
+<tr th:each="p : ${recus}">
+<td th:text="${@facturationService.numeroRecu(p)}"></td>
+<td th:text="${p.patient.prenom + ' ' + p.patient.nom}"></td>
+<td th:text="${@facturationService.formaterMontant(p.montant)}"></td>
+<td th:text="${p.datePaiement != null ? #temporals.format(p.datePaiement, 'dd/MM/yyyy HH:mm') : 'Non renseigné'}"></td>
+<td th:text="${p.modePaiement != null ? p.modePaiement : 'Non renseigné'}"></td>
+<td>
+<div class="d-flex flex-wrap gap-2">
+<a class="btn btn-sm btn-outline-primary" th:href="@{/paiements/{id}/recu.pdf(id=${p.id},telecharger=true)}">Télécharger</a>
+<a class="btn btn-sm btn-outline-secondary" th:href="@{/paiements/{id}/recu.pdf(id=${p.id})}" target="_blank" rel="noopener">Imprimer</a>
+</div>
+</td>
+</tr>
+<tr th:if="${#lists.isEmpty(recus)}"><td colspan="6" class="text-center text-secondary p-4">Aucun reçu : il est généré après confirmation d&apos;un règlement.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

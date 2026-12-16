@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Médecins | HMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div th:replace="~{fragments/nav :: nav}"></div>
+<main class="container py-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <p class="eyebrow">GESTION</p>
+            <h1>Médecins</h1>
+            <p class="text-secondary mb-0" th:text="${#lists.size(medecins)} + ' médecin(s) enregistré(s)'">0 médecin(s)</p>
+        </div>
+        <a sec:authorize="hasRole('ADMIN')" class="btn btn-primary" href="/medecins/nouveau">Nouveau médecin</a>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success" role="status" th:text="${success}"></div>
+
+    <div class="card table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+            <tr>
+                <th scope="col">Nom</th>
+                <th scope="col">Prénom</th>
+                <th scope="col">CIN</th>
+                <th scope="col">Téléphone</th>
+                <th scope="col">Email</th>
+                <th scope="col">N° d'ordre</th>
+                <th scope="col">Spécialité</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${medecins}" th:classappend="${m.actif == false} ? 'table-secondary'">
+                <td th:text="${m.nom}">Nom</td>
+                <td th:text="${m.prenom}">Prénom</td>
+                <td th:text="${m.cin}">CIN</td>
+                <td th:text="${m.telephone}">Téléphone</td>
+                <td th:text="${m.email}">Email</td>
+                <td th:text="${m.numeroOrdre}">N° d'ordre</td>
+                <td th:text="${m.specialite != null ? m.specialite.libelle : '—'}">Spécialité</td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${m.actif != false} ? 'text-bg-success' : 'text-bg-secondary'"
+                          th:text="${m.actif != false} ? 'Actif' : 'Inactif'">Actif</span>
+                </td>
+                <td>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a sec:authorize="hasRole('ADMIN')" class="btn btn-sm btn-outline-primary" th:href="@{/medecins/{id}/modifier(id=${m.id})}">Modifier</a>
+                        <form sec:authorize="hasRole('ADMIN')" th:action="@{/medecins/{id}/statut(id=${m.id})}" method="post" class="m-0">
+                            <button type="submit"
+                                    class="btn btn-sm"
+                                    th:classappend="${m.actif != false} ? 'btn-outline-danger' : 'btn-success'"
+                                    th:text="${m.actif != false} ? 'Désactiver' : 'Activer'">Désactiver</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(medecins)}">
+                <td colspan="9" class="text-center text-secondary py-4">Aucun médecin enregistré.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<script src="/js/app.js" defer></script>
+</body>
+</html>
